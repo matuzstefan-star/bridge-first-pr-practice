@@ -3,6 +3,7 @@
 ## Agenții proiectului
 
 - **A1 - Agent Lecții Bridge**: lecțiile de bridge 2/1 în maghiară pentru prietenul lui Steffy (folderul `bridzs_lectii/`).
+- **A2 - Agent Pastile**: reminderul de medicamente al lui Steffy, pagina „Pastilele mele” și alarmele din Google Calendar (folderul `pastile/`).
 
 ## Memorie
 

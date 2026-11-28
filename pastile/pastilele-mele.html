@@ -1,0 +1,480 @@
+<title>Pastilele mele</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Atkinson+Hyperlegible+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column like a blister card — today's doses grouped by time of day, each dose a pocket you press once. */
+:root {
+  --paper: #f3f5f1;
+  --card: #ffffff;
+  --ink: #1b2733;
+  --muted: #5d6b72;
+  --line: #d9e0dc;
+  --accent: #1d6e57;
+  --accent-soft: #dcefe6;
+  --late: #a5521b;
+  --late-soft: #fbe9d9;
+  --due: #2c5d9c;
+  --due-soft: #e1ebf8;
+  --pocket: #e9eeeb;
+  --font-text: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-num: "Atkinson Hyperlegible Mono", ui-monospace, "Consolas", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #121a1f; --card: #1a242b; --ink: #e8eef0; --muted: #9aa9b0; --line: #2c3a42;
+  --accent: #5cc8a3; --accent-soft: #173b31; --late: #f0a46b; --late-soft: #3a2517;
+  --due: #8db8f0; --due-soft: #1b2b40; --pocket: #222e35; color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --paper: #121a1f; --card: #1a242b; --ink: #e8eef0; --muted: #9aa9b0; --line: #2c3a42;
+  --accent: #5cc8a3; --accent-soft: #173b31; --late: #f0a46b; --late-soft: #3a2517;
+  --due: #8db8f0; --due-soft: #1b2b40; --pocket: #222e35; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: var(--font-text); font-size: 18px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; line-height: 1.2; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--due); outline-offset: 2px; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+header.top { display: flex; flex-direction: column; gap: 6px; }
+.date { color: var(--muted); font-size: 17px; text-transform: capitalize; }
+h1 { font-size: 30px; }
+.summary { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.meter { flex: 1 1 200px; height: 14px; border-radius: 7px; background: var(--pocket); overflow: hidden; }
+.meter > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 7px; transition: width .3s; }
+.count { font-size: 20px; font-weight: 700; }
+.next { color: var(--muted); font-size: 17px; }
+.next b { color: var(--ink); }
+
+nav.tabs { display: flex; gap: 6px; background: var(--pocket); padding: 5px; border-radius: 14px; }
+nav.tabs button { flex: 1; border: 0; background: transparent; padding: 10px 6px; border-radius: 10px; font-weight: 700; font-size: 16px; color: var(--muted); }
+nav.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+.slot { display: flex; flex-direction: column; gap: 10px; }
+.slot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+.slot-head h2 { font-size: 20px; }
+.slot-head .num { color: var(--muted); font-size: 16px; }
+
+.dose {
+  display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 14px;
+  width: 100%; text-align: left; background: var(--card); border: 2px solid var(--line);
+  border-radius: 16px; padding: 14px 16px; min-height: 76px;
+}
+.dose .pocket {
+  width: 52px; height: 52px; border-radius: 50%; background: var(--pocket);
+  border: 2px dashed var(--line); display: grid; place-items: center;
+}
+.dose .pocket svg { width: 28px; height: 28px; opacity: 0; transform: scale(.6); transition: all .2s; }
+.dose .info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dose .name { font-weight: 700; font-size: 20px; overflow-wrap: anywhere; }
+.dose .meta { color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.dose .when { text-align: right; font-size: 17px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.chip { display: inline-block; font-family: var(--font-text); font-size: 14px; font-weight: 700; padding: 3px 9px; border-radius: 999px; letter-spacing: .02em; white-space: nowrap; }
+.dose.taken { border-color: var(--accent); background: var(--accent-soft); }
+.dose.taken .pocket { background: var(--accent); border: 2px solid var(--accent); }
+.dose.taken .pocket svg { opacity: 1; transform: scale(1); }
+.dose.taken .chip { background: var(--accent); color: var(--card); }
+.dose.due { border-color: var(--due); }
+.dose.due .chip { background: var(--due-soft); color: var(--due); }
+.dose.late { border-color: var(--late); background: var(--late-soft); }
+.dose.late .chip { background: var(--late); color: var(--card); }
+.dose.later .chip { background: var(--pocket); color: var(--muted); }
+.dose-row { display: flex; flex-direction: column; gap: 6px; }
+.undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 4px 0 4px; color: var(--muted); font-size: 16px; }
+.undo div { display: flex; gap: 8px; }
+
+.btn { border: 2px solid var(--line); background: var(--card); padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 17px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--card); }
+.btn.danger { color: var(--late); border-color: var(--late); }
+.btn.small { padding: 6px 12px; font-size: 15px; border-radius: 10px; }
+
+.empty { background: var(--card); border: 2px dashed var(--line); border-radius: 18px; padding: 26px 22px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.empty p { margin: 0; color: var(--muted); max-width: 46ch; }
+
+/* list of medicines */
+.med { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.med .info { min-width: 0; flex: 1 1 220px; }
+.med .times { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.med .times span { background: var(--pocket); padding: 2px 9px; border-radius: 8px; font-size: 15px; }
+
+form.edit { background: var(--card); border: 2px solid var(--accent); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+form.edit label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 16px; }
+form.edit label small { font-weight: 400; color: var(--muted); }
+form.edit input[type="text"], form.edit input[type="time"] {
+  font: inherit; font-size: 18px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); width: 100%;
+}
+.time-list { display: flex; flex-direction: column; gap: 8px; }
+.time-row { display: flex; gap: 8px; align-items: center; }
+.time-row input { max-width: 160px; }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; }
+.form-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.form-actions div { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* history */
+.hist { background: var(--card); border: 2px solid var(--line); border-radius: 16px; overflow: hidden; }
+.hist-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.hist-row:first-child { border-top: 0; }
+.hist-row .d { font-weight: 700; text-transform: capitalize; }
+.hist-row .missed { grid-column: 1 / -1; color: var(--late); font-size: 16px; }
+.hist-row .all { grid-column: 1 / -1; color: var(--accent); font-size: 16px; }
+.dots { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--line); }
+.dots i.ok { background: var(--accent); }
+
+.note { color: var(--muted); font-size: 15px; text-align: center; }
+.banner { background: var(--due-soft); color: var(--ink); border-radius: 12px; padding: 10px 14px; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 420px) {
+  .dose { grid-template-columns: 44px 1fr; }
+  .dose .pocket { width: 44px; height: 44px; }
+  .dose .when { grid-column: 2; align-items: flex-start; text-align: left; flex-direction: row; gap: 8px; align-items: center; }
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="date" id="today-date"></div>
+    <h1>Pastilele mele</h1>
+    <div class="summary">
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+      <div class="count num" id="count">0 / 0</div>
+    </div>
+    <div class="next" id="next"></div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-azi" aria-selected="true">Azi</button>
+    <button role="tab" id="tab-meds" aria-selected="false">Medicamente</button>
+    <button role="tab" id="tab-hist" aria-selected="false">Istoric</button>
+  </nav>
+
+  <main id="view-azi"></main>
+  <main id="view-meds" hidden></main>
+  <main id="view-hist" hidden></main>
+
+  <p class="note">Apasă pe o pastilă când o iei. Se notează ora exactă, ca să știi sigur mai târziu.</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      if (k === "class") n.className = attrs[k];
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return n;
+  };
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--card)"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const dayKey = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const hhmm = (d) => pad(d.getHours()) + ":" + pad(d.getMinutes());
+  const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const fmtDate = (d, opts) => d.toLocaleDateString("ro-RO", opts || { weekday: "long", day: "numeric", month: "long" });
+  const slotOf = (t) => { const h = toMin(t) / 60; return h < 11 ? "Dimineața" : h < 15 ? "La prânz" : h < 19 ? "După-amiaza" : "Seara"; };
+  const SLOTS = ["Dimineața", "La prânz", "După-amiaza", "Seara"];
+  const uid = () => Math.random().toString(36).slice(2, 10);
+
+  // ---------- state ----------
+  let meds = [];            // [{id,name,dose,note,times:["08:00"]}]
+  let today = dayKey(new Date());
+  let taken = {};           // { "medId@08:00": "08:12" }
+  let openUndo = null;
+  let editing = null;       // med object being edited, or {} for new
+  let tab = "azi";
+  let loaded = false;
+
+  // ---------- storage: private db with localStorage fallback ----------
+  const local = {
+    get(k) { try { return JSON.parse(localStorage.getItem("pm:" + k) || "null"); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem("pm:" + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  let db = null, base = null;
+  const chains = {};
+  function write(path, data) {
+    local.set(path, data);
+    if (!db) return Promise.resolve();
+    const prev = chains[path] || Promise.resolve();
+    const next = prev.then(() => db.doc(base + path).set(data)).catch((e) => {
+      showBanner("Nu am putut salva în cont (" + (e && e.code || "eroare") + "). Am păstrat datele pe acest dispozitiv.");
+    });
+    chains[path] = next;
+    return next;
+  }
+  async function readDay(k) {
+    if (db) { try { const s = await db.doc(base + "day-" + k).get(); if (s.exists) return s.data().taken || {}; return {}; } catch (e) {} }
+    return (local.get("day-" + k) || {}).taken || {};
+  }
+
+  let unsubMeds = null, unsubDay = null, loadTimer = null;
+  function subscribe() {
+    if (!db) return;
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(() => { if (!loaded) showBanner("Datele din cont nu răspund încă. Arăt ce e salvat pe acest dispozitiv."); }, 10000);
+    unsubMeds && unsubMeds();
+    unsubMeds = db.doc(base + "meds").onSnapshot((s) => {
+      if (s.exists) meds = (s.data().list || []).map((m) => ({ ...m, times: [...(m.times || [])] }));
+      else if (!s.metadata.fromCache) {
+        const lm = local.get("meds");
+        meds = lm && lm.list ? lm.list : [];
+        if (meds.length) write("meds", { list: meds });
+      }
+      if (!s.metadata.fromCache) { loaded = true; clearTimeout(loadTimer); hideBanner(); }
+      render();
+    }, () => { showBanner("Nu pot citi lista din cont. Folosesc datele de pe acest dispozitiv."); });
+    subscribeDay();
+  }
+  function subscribeDay() {
+    if (!db) return;
+    unsubDay && unsubDay();
+    unsubDay = db.doc(base + "day-" + today).onSnapshot((s) => {
+      taken = s.exists ? { ...(s.data().taken || {}) } : {};
+      render();
+    }, () => {});
+  }
+  function loadLocal() {
+    const lm = local.get("meds"); meds = lm && lm.list ? lm.list : [];
+    taken = (local.get("day-" + today) || {}).taken || {};
+  }
+
+  function showBanner(t) { const b = $("#banner"); b.textContent = t; b.hidden = false; }
+  function hideBanner() { $("#banner").hidden = true; }
+
+  // ---------- doses ----------
+  function dosesToday() {
+    const list = [];
+    for (const m of meds) for (const t of m.times) list.push({ med: m, time: t, key: m.id + "@" + t });
+    list.sort((a, b) => toMin(a.time) - toMin(b.time) || a.med.name.localeCompare(b.med.name, "ro"));
+    return list;
+  }
+  function statusOf(d, nowMin) {
+    if (taken[d.key]) return "taken";
+    const diff = nowMin - toMin(d.time);
+    if (diff > 60) return "late";
+    if (diff >= -30) return "due";
+    return "later";
+  }
+
+  function toggle(d) {
+    if (taken[d.key]) { openUndo = openUndo === d.key ? null : d.key; render(); return; }
+    taken = { ...taken, [d.key]: hhmm(new Date()) };
+    openUndo = null;
+    write("day-" + today, { taken });
+    render();
+  }
+  function untake(key) {
+    const t = { ...taken }; delete t[key]; taken = t; openUndo = null;
+    write("day-" + today, { taken });
+    render();
+  }
+
+  // ---------- render ----------
+  function render() {
+    const now = new Date();
+    $("#today-date").textContent = fmtDate(now);
+    const all = dosesToday();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const done = all.filter((d) => taken[d.key]).length;
+    $("#count").textContent = done + " / " + all.length + " luate";
+    $("#meter").style.width = all.length ? (done / all.length * 100) + "%" : "0";
+    const nextD = all.find((d) => !taken[d.key]);
+    const nx = $("#next"); nx.textContent = "";
+    if (!all.length) nx.textContent = "Adaugă medicamentele tale ca să apară aici.";
+    else if (!nextD) nx.append("Gata pe azi. Toate pastilele sunt luate.");
+    else {
+      const late = all.filter((d) => statusOf(d, nowMin) === "late").length;
+      nx.append("Urmează: ", el("b", null, nextD.med.name), " la ", el("b", { class: "num" }, nextD.time));
+      if (late) nx.append(" · ", el("span", { style: "color:var(--late);font-weight:700" }, late === 1 ? "1 întârziată" : late + " întârziate"));
+    }
+    for (const t of ["azi", "meds", "hist"]) {
+      $("#tab-" + t).setAttribute("aria-selected", String(tab === t));
+      $("#view-" + t).hidden = tab !== t;
+    }
+    if (tab === "azi") renderToday(all, nowMin);
+    if (tab === "meds") renderMeds();
+    if (tab === "hist") renderHist();
+  }
+
+  function renderToday(all, nowMin) {
+    const v = $("#view-azi"); v.textContent = "";
+    if (!all.length) {
+      v.append(el("div", { class: "empty" },
+        el("h2", null, "Încă nu ai medicamente în listă"),
+        el("p", null, "Scrie fiecare medicament o singură dată, cu orele la care îl iei. Apoi, în fiecare zi, apeși pe el când l-ai luat."),
+        el("button", { class: "btn primary", onclick: () => { tab = "meds"; editing = {}; render(); } }, "Adaugă primul medicament")));
+      return;
+    }
+    const box = el("div", { style: "display:flex;flex-direction:column;gap:22px" });
+    for (const s of SLOTS) {
+      const items = all.filter((d) => slotOf(d.time) === s);
+      if (!items.length) continue;
+      const doneN = items.filter((d) => taken[d.key]).length;
+      const sec = el("section", { class: "slot" },
+        el("div", { class: "slot-head" }, el("h2", null, s), el("span", { class: "num" }, doneN + " / " + items.length)));
+      for (const d of items) {
+        const st = statusOf(d, nowMin);
+        const label = st === "taken" ? "Luat la " + taken[d.key] : st === "late" ? "Neluat" : st === "due" ? "Acum" : "Mai târziu";
+        const pocket = el("span", { class: "pocket", "aria-hidden": "true" }); pocket.innerHTML = CHECK;
+        const btn = el("button", {
+          class: "dose " + st, onclick: () => toggle(d),
+          "aria-label": d.med.name + ", " + d.time + ", " + label
+        },
+          pocket,
+          el("span", { class: "info" },
+            el("span", { class: "name" }, d.med.name),
+            (d.med.dose || d.med.note) ? el("span", { class: "meta" }, [d.med.dose, d.med.note].filter(Boolean).join(" · ")) : null),
+          el("span", { class: "when" }, el("span", { class: "num" }, d.time), el("span", { class: "chip" }, label)));
+        const row = el("div", { class: "dose-row" }, btn);
+        if (openUndo === d.key) {
+          row.append(el("div", { class: "undo" },
+            el("span", null, "Ai apăsat din greșeală?"),
+            el("div", null,
+              el("button", { class: "btn small danger", onclick: () => untake(d.key) }, "Nu l-am luat"),
+              el("button", { class: "btn small", onclick: () => { openUndo = null; render(); } }, "Lasă așa"))));
+        }
+        sec.append(row);
+      }
+      box.append(sec);
+    }
+    v.append(box);
+  }
+
+  function renderMeds() {
+    const v = $("#view-meds"); v.textContent = "";
+    const box = el("div", { style: "display:flex;flex-direction:column;gap:12px" });
+    if (editing) box.append(editForm(editing));
+    else box.append(el("button", { class: "btn primary", style: "align-self:flex-start", onclick: () => { editing = {}; render(); } }, "+ Adaugă medicament"));
+    if (!meds.length && !editing) box.append(el("div", { class: "empty" }, el("p", null, "Lista e goală. Adaugă primul medicament.")));
+    const sorted = [...meds].sort((a, b) => toMin(a.times[0] || "23:59") - toMin(b.times[0] || "23:59"));
+    for (const m of sorted) {
+      if (editing && editing.id === m.id) continue;
+      box.append(el("div", { class: "med" },
+        el("div", { class: "info" },
+          el("div", { style: "font-weight:700;font-size:20px;overflow-wrap:anywhere" }, m.name),
+          (m.dose || m.note) ? el("div", { style: "color:var(--muted);font-size:16px" }, [m.dose, m.note].filter(Boolean).join(" · ")) : null,
+          el("div", { class: "times" }, m.times.map((t) => el("span", { class: "num" }, t)))),
+        el("button", { class: "btn small", onclick: () => { editing = { ...m, times: [...m.times] }; render(); } }, "Modifică")));
+    }
+    v.append(box);
+  }
+
+  function editForm(m) {
+    const isNew = !m.id;
+    const times = m.times && m.times.length ? [...m.times] : ["08:00"];
+    let confirmDel = false;
+    const name = el("input", { type: "text", id: "f-name", value: m.name || "", placeholder: "ex. Metformin 500", autocomplete: "off" });
+    const dose = el("input", { type: "text", id: "f-dose", value: m.dose || "", placeholder: "ex. 1 comprimat", autocomplete: "off" });
+    const note = el("input", { type: "text", id: "f-note", value: m.note || "", placeholder: "ex. după masă", autocomplete: "off" });
+    const list = el("div", { class: "time-list" });
+    const err = el("div", { style: "color:var(--late);font-size:16px", hidden: true });
+    function drawTimes() {
+      list.textContent = "";
+      times.forEach((t, i) => {
+        const inp = el("input", { type: "time", id: "f-time-" + i, value: t, class: "num" });
+        inp.addEventListener("change", () => { times[i] = inp.value; });
+        list.append(el("div", { class: "time-row" }, inp,
+          times.length > 1 ? el("button", { type: "button", class: "btn small", onclick: () => { times.splice(i, 1); drawTimes(); }, "aria-label": "Șterge ora " + t }, "Șterge") : null));
+      });
+    }
+    drawTimes();
+    const addTime = (t) => { if (!times.includes(t)) { times.push(t); times.sort((a, b) => toMin(a) - toMin(b)); } drawTimes(); };
+    const delBtn = el("button", { type: "button", class: "btn danger", onclick: () => {
+      if (!confirmDel) { confirmDel = true; delBtn.textContent = "Apasă din nou ca să ștergi"; return; }
+      meds = meds.filter((x) => x.id !== m.id); editing = null;
+      write("meds", { list: meds }); render();
+    } }, "Șterge medicamentul");
+    const form = el("form", { class: "edit", onsubmit: (e) => {
+      e.preventDefault();
+      const n = name.value.trim();
+      const ts = [...new Set(times.filter(Boolean))].sort((a, b) => toMin(a) - toMin(b));
+      if (!n) { err.textContent = "Scrie numele medicamentului."; err.hidden = false; name.focus(); return; }
+      if (!ts.length) { err.textContent = "Alege cel puțin o oră."; err.hidden = false; return; }
+      const rec = { id: m.id || uid(), name: n, dose: dose.value.trim(), note: note.value.trim(), times: ts };
+      meds = isNew ? [...meds, rec] : meds.map((x) => x.id === rec.id ? rec : x);
+      editing = null;
+      write("meds", { list: meds });
+      render();
+    } },
+      el("h2", { style: "font-size:22px" }, isNew ? "Medicament nou" : "Modifică " + m.name),
+      el("label", { for: "f-name" }, "Nume", name),
+      el("label", { for: "f-dose" }, el("span", null, "Doza ", el("small", null, "(opțional)")), dose),
+      el("label", { for: "f-note" }, el("span", null, "Observație ", el("small", null, "(opțional)")), note),
+      el("div", { style: "display:flex;flex-direction:column;gap:8px" },
+        el("strong", { style: "font-size:16px" }, "La ce ore îl iei?"),
+        list,
+        el("div", { class: "quick" },
+          ["08:00", "12:00", "20:00", "21:00"].map((t) => el("button", { type: "button", class: "btn small", onclick: () => addTime(t) }, "+ " + t)),
+          el("button", { type: "button", class: "btn small", onclick: () => addTime("12:00") }, "+ altă oră"))),
+      err,
+      el("div", { class: "form-actions" },
+        el("div", null,
+          el("button", { type: "submit", class: "btn primary" }, "Salvează"),
+          el("button", { type: "button", class: "btn", onclick: () => { editing = null; render(); } }, "Renunță")),
+        isNew ? null : delBtn));
+    setTimeout(() => { if (isNew) name.focus(); }, 0);
+    return form;
+  }
+
+  let histToken = 0;
+  async function renderHist() {
+    const v = $("#view-hist"); v.textContent = "";
+    if (!meds.length) { v.append(el("div", { class: "empty" }, el("p", null, "Istoricul apare după ce adaugi medicamente."))); return; }
+    const token = ++histToken;
+    const box = el("div", { class: "hist" }, el("div", { class: "hist-row" }, el("span", { style: "color:var(--muted)" }, "Se încarcă…")));
+    v.append(el("p", { style: "margin:0 0 10px;color:var(--muted);font-size:16px" }, "Ultimele 7 zile, după lista de medicamente de acum."), box);
+    const days = [];
+    for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+    const data = await Promise.all(days.map((d) => i0(d)));
+    function i0(d) { const k = dayKey(d); return k === today ? Promise.resolve(taken) : readDay(k); }
+    if (token !== histToken || tab !== "hist") return;
+    box.textContent = "";
+    const all = dosesToday();
+    days.forEach((d, i) => {
+      const tk = data[i];
+      const ok = all.filter((x) => tk[x.key]);
+      const missed = all.filter((x) => !tk[x.key]);
+      const isToday = i === 0;
+      box.append(el("div", { class: "hist-row" },
+        el("span", { class: "d" }, isToday ? "Azi" : i === 1 ? "Ieri" : fmtDate(d, { weekday: "long", day: "numeric", month: "short" })),
+        el("span", { class: "dots", "aria-label": ok.length + " din " + all.length }, all.map((x) => el("i", { class: tk[x.key] ? "ok" : "" })), el("span", { class: "num", style: "margin-left:6px;font-size:16px" }, ok.length + "/" + all.length)),
+        missed.length
+          ? el("span", { class: "missed" }, (isToday ? "Încă neluate: " : "Neluate: ") + missed.map((x) => x.med.name + " " + x.time).join(", "))
+          : el("span", { class: "all" }, "Toate luate")));
+    });
+  }
+
+  // ---------- tabs & clock ----------
+  for (const t of ["azi", "meds", "hist"]) $("#tab-" + t).addEventListener("click", () => { tab = t; if (t !== "meds") editing = null; render(); });
+  setInterval(() => {
+    const k = dayKey(new Date());
+    if (k !== today) { today = k; taken = (local.get("day-" + today) || {}).taken || {}; openUndo = null; subscribeDay(); }
+    if (!editing) render();
+  }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !editing) render(); });
+
+  // ---------- boot ----------
+  loadLocal();
+  render();
+  (async () => {
+    if (!window.claude || !window.claude.use) return;
+    try {
+      const d = await window.claude.use("db");
+      if (d) { db = d; base = "pm/"; subscribe(); }
+    } catch (e) {}
+  })();
+})();
+</script>
